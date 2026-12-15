@@ -1,0 +1,9 @@
+playwright>=1.50,<2
+# HTTP 直连模式的 a_bogus 依赖（f2 ABogus 单文件，Apache-2.0）
+gmssl==3.2.2
+# HTTP 账号并行采集；requests.Session 按线程隔离
+requests>=2.31,<3
+# 小红书签名接口（xhs 可选依赖；缺失时仅影响 XHS 采集）
+xhshow>=0.1.0
+# 小红书主页可选的 Chrome TLS 指纹传输（xhs_transport=curl_cffi）
+curl_cffi>=0.7,<1

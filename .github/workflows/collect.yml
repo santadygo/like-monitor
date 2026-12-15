@@ -1,0 +1,163 @@
+name: panel-metrics collect
+
+on:
+  # 定时由 cron-job.org 调 workflow_dispatch；不再使用 GitHub schedule（实测经常不触发）。
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    # Ubuntu runner：Linux 单轮 26/26 验证通过；请求参数仍按 Windows Chrome
+    # 构造，采集链路与本地保持一致，同时 Actions 分钟数按 1x 计费。
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    concurrency:
+      group: panel-metrics-collect
+      cancel-in-progress: false
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Read Playwright version
+        id: playwright-version
+        run: |
+          version=$(python -c "from importlib.metadata import version; print(version('playwright'))")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright system dependencies
+        run: python -m playwright install-deps chromium
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: python -m playwright install chromium
+
+      - name: Restore database from state branch
+        run: |
+          mkdir -p data
+          if git ls-remote --exit-code --heads origin state >/dev/null 2>&1; then
+            git fetch origin state --depth=1
+            if git show origin/state:data/panel_metrics.db > data/panel_metrics.db 2>/dev/null; then
+              echo "已从 state 分支恢复数据库：$(du -h data/panel_metrics.db | cut -f1)"
+            else
+              rm -f data/panel_metrics.db
+              echo "state 分支没有数据库，首次运行会从 seed/accounts.json 初始化"
+            fi
+          else
+            echo "还没有 state 分支，首次运行会从 seed/accounts.json 初始化"
+          fi
+
+      - name: Prepare config, cookie and account seed
+        env:
+          DOUYIN_COOKIE: ${{ secrets.DOUYIN_COOKIE }}
+        run: |
+          if [ -z "$DOUYIN_COOKIE" ]; then
+            echo "::error::缺少 DOUYIN_COOKIE secret。请在仓库 Settings → Secrets and variables → Actions 添加抖音网页 Cookie。"
+            exit 1
+          fi
+          mkdir -p data
+          printf '%s' "$DOUYIN_COOKIE" > data/cookie.txt
+          python tools/github_actions_prepare.py --seed seed/accounts.json
+
+      - name: Collect once
+        id: collect
+        run: |
+          set +e
+          python app.py collect
+          status=$?
+          echo "COLLECT_EXIT=$status" >> "$GITHUB_ENV"
+          # 即使部分账号失败，也要继续保存数据库；最终由 Report 步骤返回真实状态。
+          exit 0
+
+      - name: Export mobile snapshot
+        if: always()
+        run: |
+          if [ -s data/panel_metrics.db ]; then
+            python tools/export_mobile_state.py --out data/mobile.json
+          else
+            echo "::warning::没有数据库，跳过手机端数据导出"
+          fi
+
+      - name: Persist database to state branch
+        if: always()
+        run: |
+          if [ ! -s data/panel_metrics.db ]; then
+            echo "::warning::没有生成 data/panel_metrics.db，跳过保存"
+            exit 0
+          fi
+          rm -rf "$RUNNER_TEMP/state-data"
+          mkdir -p "$RUNNER_TEMP/state-data"
+          cp data/panel_metrics.db "$RUNNER_TEMP/state-data/panel_metrics.db"
+          if [ -s data/mobile.json ]; then
+            cp data/mobile.json "$RUNNER_TEMP/state-data/mobile.json"
+          elif git show origin/state:data/mobile.json > "$RUNNER_TEMP/state-data/mobile.json" 2>/dev/null; then
+            echo "本轮导出失败，保留 state 分支上一版 mobile.json"
+          fi
+          for dirname in mobile-followers mobile-snapshots mobile-videos; do
+            if [ -d "data/$dirname" ]; then
+              cp -R "data/$dirname" "$RUNNER_TEMP/state-data/$dirname"
+            elif git archive origin/state "data/$dirname" 2>/dev/null | tar -x -C "$RUNNER_TEMP/state-data" --strip-components=1 2>/dev/null; then
+              echo "保留 state 分支上一版 data/$dirname"
+            fi
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # state 是纯数据分支：每次只保留最新 DB / 手机 JSON 的一个提交，避免仓库历史膨胀。
+          # 先 fetch 让 --force-with-lease 有远端基准；没有 state 分支时直接新建。
+          git fetch origin state --depth=1 2>/dev/null || true
+          git checkout --orphan state
+          git rm -rf . >/dev/null 2>&1
+
+          mkdir -p data
+          cp "$RUNNER_TEMP/state-data/panel_metrics.db" data/panel_metrics.db
+          git add -f data/panel_metrics.db
+          if [ -s "$RUNNER_TEMP/state-data/mobile.json" ]; then
+            cp "$RUNNER_TEMP/state-data/mobile.json" data/mobile.json
+            git add -f data/mobile.json
+          fi
+          for dirname in mobile-followers mobile-snapshots mobile-videos; do
+            if [ -d "$RUNNER_TEMP/state-data/$dirname" ]; then
+              cp -R "$RUNNER_TEMP/state-data/$dirname" "data/$dirname"
+              git add -f "data/$dirname"
+            fi
+          done
+          git commit -m "chore: update panel-metrics database and mobile data [skip ci]"
+          git push --force-with-lease origin state
+
+      # 数据库与快照已经写入 state 分支，Actions 日志保留在 run 页面；
+      # 不再上传大体积 artifact，避免占满 GitHub 的 artifact 存储额度。
+
+      - name: Report collection result
+        if: always()
+        run: |
+          echo "采集退出码：${COLLECT_EXIT:-0}"
+          exit "${COLLECT_EXIT:-0}"

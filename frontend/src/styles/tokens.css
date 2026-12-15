@@ -1,0 +1,48 @@
+/* panel-metrics · 浅色数据控制台设计令牌 */
+:root {
+  color-scheme: light;
+
+  /* 底色与面板 */
+  --bg: #ffffff;
+  --bg-deep: #f2f5f9;
+  --panel: #ffffff;
+  --panel-2: #f5f8fb;
+  --panel-3: #eef2f7;
+  --glass: rgba(255, 255, 255, 0.86);
+
+  /* 描边 */
+  --line: rgba(23, 43, 77, 0.1);
+  --line-strong: rgba(23, 43, 77, 0.18);
+
+  /* 文字 */
+  --ink: #17233a;
+  --ink-dim: #51607a;
+  --ink-faint: #8593a8;
+
+  /* 品牌色（白底可读） */
+  --mint: #0c9d80;
+  --mint-soft: rgba(12, 157, 128, 0.1);
+  --blue: #2f6fe4;
+  --blue-soft: rgba(47, 111, 228, 0.1);
+  --amber: #c77f12;
+  --amber-soft: rgba(199, 127, 18, 0.12);
+  --violet: #7c5cf0;
+  --rose: #e2446c;
+  --danger: #dd3c4f;
+  --danger-soft: rgba(221, 60, 79, 0.1);
+
+  /* 高亮 */
+  --glow: 0 0 24px rgba(12, 157, 128, 0.12);
+  --shadow: 0 18px 48px rgba(23, 43, 77, 0.12);
+  --shadow-soft: 0 8px 24px rgba(23, 43, 77, 0.08);
+
+  /* 字体 */
+  --sans: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  /* 尺寸 */
+  --radius: 14px;
+  --radius-sm: 9px;
+  --rail: 224px;
+  --topbar: 58px;
+}

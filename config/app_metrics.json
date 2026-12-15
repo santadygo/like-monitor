@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "accounts": {
+    "MS4wLjABAAAABX0HSVmuRjUXRR0MDaSq1jl4d0zQbSxmGo4vspP-0pI": {
+      "nickname": "小田",
+      "entries": [
+        {
+          "captured_at": "2026-12-12T11:18:00+08:00",
+          "interactive_fans_30d": 8070000,
+          "fans_index": 15581000,
+          "source": "app_screenshot"
+        }
+      ]
+    }
+  }
+}

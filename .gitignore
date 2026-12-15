@@ -1,0 +1,28 @@
+# 运行时数据（Cookie、数据库、封面缓存、日志、导出）
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 本地运行时与构建产物
+*.aab
+*.jks
+frontend/node_modules/
+dist/
+
+# 临时调研与 UI 验证
+_research/
+_ui-v3/
+pwa-share-*.png
+/ui-*.png
+_shots*.py
+_probe*.py
+_docs_shots.py
+_show_shots.py
+
+
+# 工作区记忆（不入库）
+.workbuddy/
