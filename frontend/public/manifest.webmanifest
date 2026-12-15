@@ -1,7 +1,7 @@
 {
-  "name": "panel-metrics 账号数据面板",
+  "name": "panel-metrics 抖音 / 小红书 数据面板",
   "short_name": "数据面板",
-  "description": "账号互动趋势、异常信号、横向对比与周期报告",
+  "description": "抖音 / 小红书账号互动趋势、异常信号、横向对比与周期报告",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
